@@ -224,13 +224,17 @@ const gameContainer = document.getElementById('game-container');
 let currentQuestion = 0;
 let score = 0;
 
+// Add sound effect elements
+const correctSound = new Audio('sounds/liquid-correct.mp3');
+const incorrectSound = new Audio('sounds/liquid-incorrect.mp3');
+
 function showWelcome() {
   gameContainer.innerHTML = `
     <div class="start-bg"></div>
     <div class="fade-in">
       <div class="welcome-header">
         <img src="images/jerrycan.png" alt="charity: water Jerry can logo" class="welcome-logo">
-        <span class="charitywater-text">charity: water</span>
+        <a href="https://www.charitywater.org/" target="_blank" class="charitywater-text" style="text-decoration:none;">charity: water</a>
       </div>
       <h1>Thirst for Knowledge</h1>
       <div class="mission">${missionStatement}</div>
@@ -239,9 +243,21 @@ function showWelcome() {
   `;
 }
 
+function showProgressBar() {
+  const totalLevels = Math.ceil(questions.length / 4);
+  const currentLevel = Math.floor(currentQuestion / 4) + 1;
+  return `
+    <div class="progressbar-container">
+      <div class="progressbar" style="width:${(currentLevel/totalLevels)*100}%"></div>
+      <div class="progressbar-label">Level ${currentLevel} / ${totalLevels}</div>
+    </div>
+  `;
+}
+
 function showScore() {
   const percent = Math.round((score / questions.length) * 100);
   return `
+    ${showProgressBar()}
     <div class="scorebar-container">
       <div class="scorebar-water" style="width:${percent}%;"></div>
       <div class="scorebar-label">${score} / ${questions.length}</div>
@@ -273,25 +289,76 @@ function showQuestion() {
   document.getElementById('quiz-form').onsubmit = handleAnswer;
 }
 
+function showWaterRipple() {
+  // Remove previous ripple
+  document.querySelectorAll('.water-ripple').forEach(el => el.remove());
+  const ripple = document.createElement('div');
+  ripple.className = 'water-ripple';
+  ripple.style.position = 'fixed';
+  ripple.style.left = '50%';
+  ripple.style.top = '60%';
+  ripple.style.transform = 'translate(-50%, -50%)';
+  ripple.style.width = '180px';
+  ripple.style.height = '180px';
+  ripple.style.borderRadius = '50%';
+  ripple.style.background = 'radial-gradient(circle, #4fd2ff 40%, #0099CC 80%, transparent 100%)';
+  ripple.style.opacity = '0.5';
+  ripple.style.zIndex = '10';
+  ripple.style.pointerEvents = 'none';
+  ripple.style.animation = 'rippleAnim 1.2s ease-out';
+  document.body.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 1200);
+}
+
+function showMilestone(level) {
+  // Milestone messages for each level
+  const messages = [
+    "Great start! You've completed Level 1 and are helping spread awareness about water challenges.",
+    "Awesome! Level 2 complete. You're learning how water impacts communities worldwide.",
+    "Halfway there! Level 3 done. Your knowledge is making a difference.",
+    "Fantastic! Level 4 finished. You're a water hero in the making.",
+    "You reached the final milestone! Level 5 complete. Ready for the last questions?"
+  ];
+  gameContainer.innerHTML = `
+    <div class="fade-in">
+      <h2>Milestone Reached!</h2>
+      <div class="mission" style="margin-bottom:18px;">${messages[level]}</div>
+      <button class="button" onclick="continueAfterMilestone()">Continue</button>
+    </div>
+  `;
+}
+
+function continueAfterMilestone() {
+  showQuestion();
+}
+
 function handleAnswer(e) {
   e.preventDefault();
   const q = questions[currentQuestion];
   const form = e.target;
   const selected = form.answer.value;
   const feedback = document.getElementById('feedback');
+  showWaterRipple();
   if (parseInt(selected) === q.correct) {
+    correctSound.currentTime = 0;
+    correctSound.play();
     score++;
     feedback.innerHTML = `<span class="correct">Correct! 🎉</span><br>${q.fact}`;
     // Show confetti for bonus question correct
     if (q.bonus) showConfetti();
   } else {
+    incorrectSound.currentTime = 0;
+    incorrectSound.play();
     score = Math.max(0, score - 1);
     feedback.innerHTML = `<span class="incorrect">Not quite! The correct answer is: <b>${q.answers[q.correct]}</b>.</span><br>${q.fact}`;
   }
   form.querySelectorAll('input').forEach(inp => inp.disabled = true);
   setTimeout(() => {
     currentQuestion++;
-    if (currentQuestion < questions.length) {
+    // Show milestone after every 4 questions (except at the end)
+    if (currentQuestion < questions.length && currentQuestion % 4 === 0) {
+      showMilestone(currentQuestion / 4 - 1);
+    } else if (currentQuestion < questions.length) {
       showQuestion();
     } else {
       showGameComplete();
